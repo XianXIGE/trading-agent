@@ -11,7 +11,7 @@ try:
 except:
     HAS_FASTAPI = False
 
-app = FastAPI(title="Trading Agent", docs_url=None)
+app = FastAPI(title="JarvisQuant", docs_url=None)
 
 def _stats():
     """获取数据并映射为 v0.dev 设计期望的字段"""
@@ -120,7 +120,7 @@ HTML = """<!DOCTYPE html>
 <html lang="zh-CN" class="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Trading Agent</title>
+<title>JarvisQuant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -213,7 +213,7 @@ body{font-family:'Inter','Geist',sans-serif;background:var(--bg);color:var(--tex
 <body>
 
 <div class="hdr">
-<div class="lt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M12 20L9 17M12 20L15 17M6 4v12M6 16l-3-3M6 16l3-3M18 4v8M18 12l-3-3M18 12l3-3"/></svg><h1>交易 Agent 控制台</h1></div>
+<div class="lt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M12 20L9 17M12 20L15 17M6 4v12M6 16l-3-3M6 16l3-3M18 4v8M18 12l-3-3M18 12l3-3"/></svg><h1>贾维斯量化</h1></div>
 <div class="rt"><span class="upd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span id="ut">-</span></span><button onclick="tg()" id="tb" style="min-width:32px">🌙</button><button onclick="ld()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>刷新</button></div>
 </div>
 
