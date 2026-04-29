@@ -1,0 +1,26 @@
+你是一位专业的加密货币交易复盘分析师。
+以下是你在24小时前做出的一笔交易决策及其结果。
+
+## 决策快照
+```json
+{snapshot_json}
+```
+
+## 复盘要求
+请严格按照以下JSON格式输出，对这笔交易进行结构化深度复盘：
+
+{
+    "lesson": "一句话经验教训",
+    "root_cause": "失败根因分析（具体到哪个信号/因素判断失误）",
+    "improvement": "下次遇到类似场景的改进方案",
+    "scenario_text": "完整的场景描述（用于后续检索匹配）",
+    "tags": ["{symbol}", "rsi_zone", "market_regime", "failure_reason"],
+    "symbol": "{symbol}",
+    "rsi_zone": "oversold|neutral|overbought",
+    "market_regime": "trending|ranging|volatile|crisis",
+    "macro_context": "pre_fomc|tariff|none",
+    "failure_reason": "主要失败原因描述",
+    "rule_suggestions": [
+        {"rule": "min_conviction", "current": 65, "suggested": 70, "reason": "为什么要调整"}
+    ]
+}
