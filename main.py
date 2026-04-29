@@ -95,7 +95,50 @@ def run_polymarket_scan():
 _last_polymarket = {"events": []}
 
 
+def run_quality_audit_task():
+    """执行经验质量审计"""
+    from quality import run_quality_audit
+    from db import get_conn
+    conn = get_conn()
+    result = run_quality_audit(conn, dry_run=True)
+    conn.close()
+    print(f"[quality] 经验审计: 总计{result['total']}, 保留{result['keep']}, 建议淘汰{result['discard']}")
+    return result
+
+
+def run_pattern_discovery_task():
+    """执行失败模式发现"""
+    from pattern_discovery import run_pattern_discovery
+    from db import get_conn
+    conn = get_conn()
+    result = run_pattern_discovery(conn, dry_run=True)
+    conn.close()
+    print(f"[patterns] 发现 {result['total_patterns']} 个模式, 其中 {result['warnings']} 个需要关注")
+    for p in result.get('patterns', []):
+        if p.get('severity') == 'warning':
+            print(f"  🔴 {p['failure_reason']} x{p['frequency']}次")
+    return result
+
+
+def run_price_alerts_task():
+    """检查价格突变"""
+    from price_alerts import run_alert_check
+    alerts = run_alert_check()
+    if alerts:
+        for a in alerts:
+            sev = "🚨" if a["severity"] == "critical" else "⚠️"
+            print(f"  {sev} {a['symbol']} {a['change_pct']:+.2f}% (5分钟{a['type']})")
+    else:
+        print("[price_alerts] 无显著异常")
+    return alerts
+
+
 def run_review():
+    """执行每日回顾""
+    from reviewer import run_review
+    results = run_review()
+    _notify_review(results)
+    return results
     """执行每日回顾"""
     from reviewer import run_review
     results = run_review()
@@ -234,7 +277,7 @@ def _notify_text(text: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="AI Trading Agent")
-    parser.add_argument("--task", required=True, choices=["init", "analysis", "cycle", "review", "check", "optimize", "cold_start", "polymarket", "backtest", "dashboard", "serve"])
+    parser.add_argument("--task", required=True, choices=["init", "analysis", "cycle", "review", "check", "optimize", "cold_start", "polymarket", "backtest", "dashboard", "serve", "quality_audit", "pattern_discovery", "price_alerts"])
     parser.add_argument("--symbol", default=None)
     parser.add_argument("--port", type=int, default=8899)
     
@@ -256,6 +299,12 @@ if __name__ == "__main__":
         run_cold_start_task()
     elif args.task == "polymarket":
         run_polymarket_scan()
+    elif args.task == "quality_audit":
+        run_quality_audit_task()
+    elif args.task == "pattern_discovery":
+        run_pattern_discovery_task()
+    elif args.task == "price_alerts":
+        run_price_alerts_task()
     elif args.task == "backtest":
         from backtest import run_backtest
         result = run_backtest(args.symbol or "ETHUSDT", 30)

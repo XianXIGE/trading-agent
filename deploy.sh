@@ -96,6 +96,24 @@ $TRY_ADD --schedule "0 22 * * 5" \
     --command "cd $BASE_DIR && source /etc/profile.d/proxy.sh && python3 main.py --task optimize" \
     -f 2>/dev/null || echo "  cron: 优化"
 
+# 经验质量审计（每日凌晨）
+$TRY_ADD --schedule "0 2 * * *" \
+    --task "Experience Quality Audit" \
+    --command "cd $BASE_DIR && source /etc/profile.d/proxy.sh && python3 main.py --task quality_audit" \
+    -f 2>/dev/null || echo "  cron: 质量审计"
+
+# 失败模式发现（每日）
+$TRY_ADD --schedule "0 3 * * *" \
+    --task "Failure Pattern Discovery" \
+    --command "cd $BASE_DIR && source /etc/profile.d/proxy.sh && python3 main.py --task pattern_discovery" \
+    -f 2>/dev/null || echo "  cron: 模式发现"
+
+# 价格突变监控（每5分钟）
+$TRY_ADD --schedule "*/5 * * * *" \
+    --task "Price Alerts" \
+    --command "cd $BASE_DIR && source /etc/profile.d/proxy.sh && python3 main.py --task price_alerts" \
+    -f 2>/dev/null || echo "  cron: 价格警报"
+
 # 8. Dashboard 面板服务（systemd 方式或后台启动）
 echo "[deploy] 配置 Dashboard 面板..."
 DASHBOARD_SERVICE="/etc/systemd/system/trading-dashboard.service"

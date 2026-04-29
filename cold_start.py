@@ -111,6 +111,8 @@ def _run_symbol_cold_start(conn, symbol: str):
                 }),
                 "reasoning": signal.get("reasoning", "冷启动模拟决策"),
                 "experience_ids": "[]",
+                "scene_tags": json.dumps([]),
+                "scene_summary": f"RSI={rsi:.0f} 24h变化={change_24h:.1f}% 音量比={volume_ratio:.1f}",
             }
             # 补全必填字段
             for field in ["orderbook_snapshot", "smart_money_flow", "macro_snapshot", "polymarket_snapshot"]:

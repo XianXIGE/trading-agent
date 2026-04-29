@@ -3,6 +3,11 @@
 ## 当前市场数据
 {market_context}
 
+## 市场场景分类
+**场景摘要**: {scene_summary}
+**场景标签**: {scene_tags}
+
+## 过往经验参考
 {relevant_experiences}
 
 {positions_summary}
@@ -11,11 +16,12 @@
 {weekly_stats}
 
 ## 分析要求
-1. 先总结当前市场状态（趋势方向、力度、风险等级）
-2. 逐条评估每条过往经验在当前场景是否适用，说明理由
-3. 给出你的 Conviction 分数（1-100）
+1. 先基于场景标签评估当前**市场场景**与历史经验的匹配度
+2. 逐条评估每条过往经验在当前场景是否适用，说明理由（经验是否来自相似场景？差异在哪？）
+3. 给出你的 **Conviction 分数**（1-100）
 4. 如果分数≥{min_conviction_threshold}，给出交易建议
 5. 列出你关注的核心变量
+6. **最关键：对比过往经验，识别当前场景与之前成功/失败场景的差异**
 
 ## 输出格式
 请严格按照以下JSON格式输出，不要添加额外说明：
@@ -28,7 +34,7 @@
     "stop_loss": 数值,
     "target": 数值,
     "position_pct": 数值,
-    "reasoning": "完整分析逻辑",
+    "reasoning": "完整分析逻辑，必须包含与过去场景的对比",
     "experience_applicable": [
         {{"id": "exp_id", "applicable": true/false, "reason": "适用/不适用理由"}}
     ],

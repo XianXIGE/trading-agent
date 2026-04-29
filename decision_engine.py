@@ -129,12 +129,18 @@ def run_analysis(symbol: str) -> Optional[dict]:
         from market_data import log_market_conditions
         log_market_conditions(conn, symbol, snapshot)
         
-        # 2. 检索经验
-        regime = _detect_regime(snapshot)
-        rsi_zone = _detect_rsi_zone(snapshot)
+        # 1.5 场景分类（精细标签）
+        from scene_classifier import SceneClassifier
+        scene = SceneClassifier.classify(snapshot)
+        scene_tags = scene["scene_tags"]
+        scene_summary = scene["summary"]
+        print(f"[analysis] {symbol} 场景: {scene_summary}")
+        
+        # 2. 检索经验（使用场景标签）
         experiences = search_experiences(
-            conn, symbol=symbol, market_regime=regime,
-            rsi_zone=rsi_zone, limit=TRADING.MAX_EXPERIENCES_TO_LOAD
+            conn, symbol=symbol, market_regime=scene["regime"],
+            rsi_zone=scene["rsi_zone"], scene_tags=scene_tags,
+            limit=TRADING.MAX_EXPERIENCES_TO_LOAD
         )
         
         # 3. 统计
@@ -146,6 +152,8 @@ def run_analysis(symbol: str) -> Optional[dict]:
             current_time=time.strftime("%Y-%m-%d %H:%M:%S"),
             symbol=symbol,
             market_context=build_market_context(symbol, snapshot),
+            scene_summary=scene_summary,
+            scene_tags=json.dumps(scene_tags, ensure_ascii=False),
             relevant_experiences=build_experience_context(experiences),
             positions_summary=_get_positions_summary(conn, symbol),
             weekly_stats=json.dumps(stats, ensure_ascii=False),
@@ -185,6 +193,8 @@ def run_analysis(symbol: str) -> Optional[dict]:
             "polymarket_snapshot": "{}",
             "reasoning": result.get("reasoning", ""),
             "experience_ids": exp_ids,
+            "scene_tags": json.dumps(scene_tags),
+            "scene_summary": scene_summary,
         }
         snap_id = insert_snapshot(conn, snap_data)
         
@@ -205,17 +215,14 @@ def run_analysis(symbol: str) -> Optional[dict]:
         conn.close()
 
 
+# _detect_regime / _detect_rsi_zone 已由 SceneClassifier.classify() 替代
+# 保留兼容过渡
+
 def _detect_regime(snapshot: dict) -> str:
-    """简单市场状态检测"""
-    adx = snapshot.get("adx", 25)
-    change_24h = abs(snapshot.get("change_24h", 0))
-    volume_ratio = snapshot.get("volume_ratio", 1)
-    
-    if change_24h > 10 and volume_ratio > 2:
-        return "volatile"
-    elif adx > 25:
-        return "trending"
-    else:
+    try:
+        from scene_classifier import SceneClassifier
+        return SceneClassifier.classify(snapshot)["regime"]
+    except ImportError:
         return "ranging"
 
 

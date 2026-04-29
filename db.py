@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS decision_snapshots (
     polymarket_snapshot TEXT,
     reasoning       TEXT NOT NULL,
     experience_ids  TEXT,
+    scene_tags      TEXT,             -- 场景标签 (JSON array)
+    scene_summary   TEXT,             -- 场景摘要
     verdict         TEXT CHECK(verdict IN ('correct','partial','wrong',NULL)),
     actual_price    REAL,
     pnl_pct         REAL,
@@ -59,6 +61,8 @@ CREATE TABLE IF NOT EXISTS experience_library (
     success_type    TEXT,
     scenario_text   TEXT NOT NULL,
     embedding       BLOB,
+    quality_score   REAL DEFAULT 50.0, -- 经验质量评分 0-100
+    accuracy        REAL DEFAULT 0,     -- 调用后决策正确率
     is_valid        INTEGER DEFAULT 1,
     usage_count     INTEGER DEFAULT 0,
     successful_hits INTEGER DEFAULT 0,
@@ -166,17 +170,24 @@ def insert_snapshot(conn, data: dict) -> str:
     import uuid
     snap_id = uuid.uuid4().hex
     data["id"] = snap_id
+    # 如果 scene_tags 不在 data 中，默认空值
+    if "scene_tags" not in data:
+        data["scene_tags"] = "[]"
+    if "scene_summary" not in data:
+        data["scene_summary"] = ""
     conn.execute("""
         INSERT INTO decision_snapshots
             (id, symbol, direction, entry_price, target_price, stop_loss,
              position_size, conviction, market_temp, technical_snapshot,
              orderbook_snapshot, smart_money_flow, macro_snapshot,
-             polymarket_snapshot, reasoning, experience_ids)
+             polymarket_snapshot, reasoning, experience_ids,
+             scene_tags, scene_summary)
         VALUES
             (:id, :symbol, :direction, :entry_price, :target_price, :stop_loss,
              :position_size, :conviction, :market_temp, :technical_snapshot,
              :orderbook_snapshot, :smart_money_flow, :macro_snapshot,
-             :polymarket_snapshot, :reasoning, :experience_ids)
+             :polymarket_snapshot, :reasoning, :experience_ids,
+             :scene_tags, :scene_summary)
     """, data)
     conn.commit()
     return snap_id
@@ -224,10 +235,12 @@ def insert_experience(conn, data: dict) -> str:
 
 
 def search_experiences(conn, symbol: str = None, market_regime: str = None,
-                       rsi_zone: str = None, limit: int = 10) -> List[dict]:
-    """关键词+场景匹配的经验检索"""
+                       rsi_zone: str = None, scene_tags: list = None,
+                       limit: int = 10) -> List[dict]:
+    """场景标签增强版的经验检索"""
     conditions = ["is_valid = 1"]
     params = {}
+    
     if symbol:
         conditions.append("(symbol = :sym OR tags LIKE :tag_pat)")
         params["sym"] = symbol
@@ -238,13 +251,24 @@ def search_experiences(conn, symbol: str = None, market_regime: str = None,
     if rsi_zone:
         conditions.append("rsi_zone = :rsi")
         params["rsi"] = rsi_zone
+    
+    # 场景标签匹配（只要命中一个标签就算）
+    if scene_tags:
+        tag_conditions = []
+        for i, tag in enumerate(scene_tags):
+            if tag in ("unknown", "balanced", "normal_volume", "normal_vol"):
+                continue
+            param_name = f"tag{i}"
+            tag_conditions.append(f"(tags LIKE :{param_name} OR scenario_text LIKE :{param_name})")
+            params[param_name] = f"%{tag}%"
+        if tag_conditions:
+            conditions.append(f"({' OR '.join(tag_conditions)})")
 
     where = " AND ".join(conditions) if conditions else "1=1"
     sql = f"""
         SELECT * FROM experience_library
         WHERE {where}
-        ORDER BY (successful_hits + 1.0) / NULLIF(usage_count + 1, 0) DESC,
-                 usage_count DESC
+        ORDER BY quality_score DESC, accuracy DESC, usage_count DESC
         LIMIT :lim
     """
     params["lim"] = limit

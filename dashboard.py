@@ -52,8 +52,16 @@ def _get_db_stats() -> dict:
     stats["verdict_stats"] = dict(row) if row else {}
     
     # 经验库标签分布
-    rows = conn.execute("SELECT tags, usage_count, successful_hits FROM experience_library ORDER BY usage_count DESC LIMIT 10").fetchall()
+    rows = conn.execute("SELECT tags, usage_count, successful_hits, quality_score FROM experience_library ORDER BY usage_count DESC LIMIT 10").fetchall()
     stats["top_experiences"] = [dict(r) for r in rows]
+    
+    # 场景标签分布
+    rows = conn.execute("SELECT scene_tags, COUNT(*) as cnt FROM decision_snapshots WHERE scene_tags IS NOT NULL AND scene_tags != '[]' GROUP BY scene_tags ORDER BY cnt DESC LIMIT 10").fetchall()
+    stats["scene_tags_distribution"] = [dict(r) for r in rows]
+    
+    # 经验质量统计
+    row = conn.execute("SELECT AVG(quality_score) as avg_quality, SUM(CASE WHEN is_valid=1 THEN 1 ELSE 0 END) as valid_cnt, SUM(CASE WHEN is_valid=0 THEN 1 ELSE 0 END) as invalid_cnt FROM experience_library").fetchone()
+    stats["experience_quality"] = dict(row) if row else {}
     
     # 市场日志最新
     row = conn.execute("SELECT * FROM market_conditions_log ORDER BY timestamp DESC LIMIT 5").fetchall()
@@ -245,11 +253,16 @@ HTML_TEMPLATE = """
                 const total = s.total || 0;
                 const wr = total > 0 ? ((s.correct || 0) / total * 100).toFixed(1) : '0.0';
                 
+                const eq = data.experience_quality || {};
+                const avgQ = eq.avg_quality ? eq.avg_quality.toFixed(0) : '-';
+                const validE = eq.valid_cnt || 0;
+                const invalidE = eq.invalid_cnt || 0;
+                
                 document.getElementById('statsGrid').innerHTML = 
                     '<div class="card"><h3>决策总数</h3><div class="value">' + (data.decision_snapshots || 0) + '</div></div>' +
                     '<div class="card"><h3>胜率</h3><div class="value">' + wr + '%</div><div class="sub">' + (s.correct||0) + '✅ / ' + (s.wrong||0) + '❌</div></div>' +
-                    '<div class="card"><h3>经验库</h3><div class="value">' + (data.experience_library || 0) + '</div><div class="sub">条经验</div></div>' +
-                    '<div class="card"><h3>总盈亏</h3><div class="value">' + (s.total_pnl ? s.total_pnl.toFixed(1) + '%' : '-') + '</div></div>';
+                    '<div class="card"><h3>经验库</h3><div class="value">' + validE + '</div><div class="sub">有效, ' + invalidE + '已淘汰</div></div>' +
+                    '<div class="card"><h3>经验质量</h3><div class="value">' + avgQ + '</div><div class="sub">平均分</div></div>';
                 
                 const recent = (data.recent_decisions || []).slice(0, 10);
                 document.getElementById('recentDecisions').innerHTML = recent.map(d =>
